@@ -12,6 +12,4 @@ are 0BSD. wg itself stays GPL-2.0-only.
     cd wireguard-tools
     makepkg -si
 
-A prebuilt package is attached to the GitHub release:
-
-    sudo pacman -U wireguard-tools-wg-1.0.20260223-1-x86_64.pkg.tar.zst
+Each GitHub release has the Arch package and the wg binary for that version.

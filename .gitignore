@@ -4,3 +4,6 @@
 !/.SRCINFO
 !/README.md
 !/LICENSE
+!/.github/
+!/.github/workflows/
+!/.github/workflows/sync.yml

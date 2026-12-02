@@ -1,0 +1,85 @@
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update, build, and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          current=$(sed -n 's/^pkgver=//p' PKGBUILD)
+          latest=$(git ls-remote --tags https://git.zx2c4.com/wireguard-tools \
+            | sed -n 's#.*refs/tags/v\(1\.0\.[0-9]\{8\}\)$#\1#p' \
+            | sort -V | tail -n 1)
+          if [[ -z "$latest" ]]; then
+            echo "no upstream tag found" >&2
+            exit 1
+          fi
+          echo "current=$current latest=$latest"
+          tag="${latest}-1"
+
+          if [[ "$current" == "$latest" ]] && gh release view "$tag" >/dev/null 2>&1; then
+            echo "up to date"
+            exit 0
+          fi
+
+          if [[ "$current" != "$latest" ]]; then
+            curl -fsSL -o "wireguard-tools-${latest}.tar.xz" \
+              "https://git.zx2c4.com/wireguard-tools/snapshot/wireguard-tools-${latest}.tar.xz"
+            sum=$(sha256sum "wireguard-tools-${latest}.tar.xz" | awk '{print $1}')
+            [[ "$sum" =~ ^[0-9a-f]{64}$ ]]
+            sed -i "s/^pkgver=.*/pkgver=${latest}/" PKGBUILD
+            sed -i "s/^pkgrel=.*/pkgrel=1/" PKGBUILD
+            sed -i "s/^sha256sums=.*/sha256sums=('${sum}')/" PKGBUILD
+          fi
+
+          docker run --rm -v "$PWD":/pkg -w /pkg docker.io/archlinux/archlinux:base-devel \
+            bash -euo pipefail -c '
+              pacman -Sy --noconfirm archlinux-keyring
+              pacman -Su --noconfirm
+              useradd -m builder
+              mkdir -p /build
+              cp PKGBUILD /build/
+              for f in wireguard-tools-*.tar.xz; do
+                [ -f "$f" ] && cp "$f" /build/
+              done
+              chown -R builder /build
+              su builder -s /bin/bash -c "cd /build && makepkg --printsrcinfo" > /pkg/.SRCINFO
+              su builder -s /bin/bash -c "cd /build && makepkg --noconfirm"
+              cp /build/wireguard-tools-wg-*.pkg.tar.zst /pkg/
+              mkdir -p /tmp/root
+              bsdtar -xf /build/wireguard-tools-wg-*.pkg.tar.zst -C /tmp/root usr/bin/wg
+              cp /tmp/root/usr/bin/wg /pkg/wg
+            '
+
+          if [[ "$current" != "$latest" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add PKGBUILD .SRCINFO
+            git commit -m "Update to ${latest}"
+            git push
+          fi
+
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" \
+              "wireguard-tools-wg-${latest}-1-x86_64.pkg.tar.zst" \
+              wg \
+              --title "$tag" \
+              --notes "wireguard-tools-wg ${tag}. Conflicts with wireguard-tools. The wg asset is the x86_64 binary from the package."
+          fi
