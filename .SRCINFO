@@ -1,26 +1,14 @@
-pkgbase = wireguard-tools
+pkgbase = wireguard-tools-wg
+	pkgdesc = WireGuard configuration tool
 	pkgver = 1.0.20260223
-	pkgrel = 2
+	pkgrel = 1
 	url = https://www.wireguard.com/
 	arch = x86_64
 	license = GPL-2.0-only
+	depends = glibc
+	conflicts = wireguard-tools
 	options = !debug
 	source = https://git.zx2c4.com/wireguard-tools/snapshot/wireguard-tools-1.0.20260223.tar.xz
 	sha256sums = af459827b80bfd31b83b08077f4b5843acb7d18ad9a33a2ef532d3090f291fbf
 
-pkgname = wireguard-tools
-	pkgdesc = next generation secure network tunnel - tools for configuration
-	arch = any
-	depends = wireguard-tools-wg
-	depends = wireguard-tools-wg-quick
-
 pkgname = wireguard-tools-wg
-	pkgdesc = WireGuard configuration tool
-	depends = glibc
-
-pkgname = wireguard-tools-wg-quick
-	pkgdesc = WireGuard configuration script
-	depends = bash
-	depends = wireguard-tools-wg
-	optdepends = openresolv: for DNS functionality
-	optdepends = sudo: elevate privileges
